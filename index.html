@@ -64,6 +64,7 @@ dialog::backdrop{background:#000b}.dialog-head{display:flex;align-items:center;j
   #fullscreen:not([hidden]){grid-column:2;grid-row:2}
   .actions:has(#fullscreen:not([hidden])) #reset{grid-column:1}
   #sound{display:none}
+  #cast{grid-column:1/-1}
   #sound-mobile{display:inline-block;margin-top:12px}
   .disclosure{margin-top:10px}
   summary{padding:11px 12px;font-size:.92rem}
@@ -130,7 +131,6 @@ function sendCastState(force = false) {
     reps: config.reps,
     remainingMs,
     phaseDurationMs: (phase === 'work' ? config.work : config.rest) * 1000,
-    sentAt: Date.now()
   };
   const signature = JSON.stringify(message);
   if (!force && signature === castLastSentSignature) return;
