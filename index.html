@@ -5,6 +5,26 @@
 <meta name="theme-color" content="#0b0b0d">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
+<script src="./cast-config.js"></script>
+<script>
+window.__onGCastApiAvailable = function(isAvailable) {
+  window.__CLUB_COMBAT_CAST_AVAILABLE = !!isAvailable;
+  const appId = window.CLUB_COMBAT_CAST_APP_ID;
+  if (!isAvailable || !appId || appId.includes('COLE_AQUI')) return;
+  try {
+    const context = cast.framework.CastContext.getInstance();
+    context.setOptions({
+      receiverApplicationId: appId,
+      autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
+    });
+    window.__CLUB_COMBAT_CAST_CONTEXT = context;
+    window.dispatchEvent(new Event('clubcombatcastready'));
+  } catch (error) {
+    console.error('Não foi possível iniciar o Google Cast:', error);
+  }
+};
+</script>
+<script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
 <title>Cronômetro de treino · Clube Combat</title>
 <style>
 :root{color-scheme:dark;--red:#ff2935;--ink:#0b0b0d;--muted:#bebec5;--accent:var(--red)}
@@ -13,7 +33,7 @@ header{display:flex;align-items:center;gap:16px;margin-bottom:22px}header img{wi
 .stage{background:#111113;border:1px solid #38383d;border-top:4px solid var(--accent);border-radius:18px;text-align:center;padding:clamp(20px,5vw,46px) 14px 22px}.stage[data-phase=rest]{--accent:#f4c667}.stage[data-phase=done]{--accent:#70dfa0}
 #phase{font-size:clamp(1rem,3vw,1.6rem);color:var(--accent);letter-spacing:.16em;text-transform:uppercase;font-weight:900}#time{font-size:clamp(4rem,16vw,12rem);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.05;letter-spacing:-.05em;margin:12px 0}#round{color:var(--muted);font-size:clamp(1rem,2.5vw,1.35rem)}
 progress{width:min(90%,680px);height:8px;border:0;margin:14px 0 20px;appearance:none;background:#313136;border-radius:10px;overflow:hidden}progress::-webkit-progress-bar{background:#313136}progress::-webkit-progress-value{background:var(--accent)}progress::-moz-progress-bar{background:var(--accent)}
-.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}button,input{font:inherit}button{cursor:pointer;border:1px solid #424249;background:#202025;color:#fff;font-weight:700;border-radius:9px;padding:10px 15px;min-height:44px}button:hover{filter:brightness(1.2)}button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}button:disabled{opacity:.5;cursor:default}#toggle{background:#e71929;border-color:#e71929;min-width:126px}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}button,input{font:inherit}button{cursor:pointer;border:1px solid #424249;background:#202025;color:#fff;font-weight:700;border-radius:9px;padding:10px 15px;min-height:44px}button:hover{filter:brightness(1.2)}#cast{background:#202a35;border-color:#526174}#cast.connected{background:#173b2b;border-color:#70dfa0}button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}button:disabled{opacity:.5;cursor:default}#toggle{background:#e71929;border-color:#e71929;min-width:126px}
 .settings{margin-top:16px;border:1px solid #38383d;border-radius:14px;background:#141416;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px}fieldset{border:0;padding:0;margin:0;min-width:0}legend{font-weight:800;margin-bottom:7px}.pair{display:flex;gap:8px}label{display:block;color:var(--muted);font-size:.85rem;flex:1;min-width:0}input{color:#fff;display:block;width:100%;background:#222227;border:1px solid #484850;border-radius:7px;padding:7px;margin-top:4px}#notice{color:#f4c667;margin:10px 0 0}#notice:empty{display:none}
 :fullscreen{overflow:auto}body:fullscreen main{max-width:1300px}body:fullscreen #time{font-size:clamp(4rem,17vw,17rem)}
 
@@ -56,7 +76,7 @@ dialog::backdrop{background:#000b}.dialog-head{display:flex;align-items:center;j
 <div id="time" role="timer">05:00</div>
 <div id="round">Repetição 1 de 4</div>
 <progress id="progress" max="1" value="1" aria-label="Tempo restante na fase"></progress>
-<div class="actions"><button id="toggle">Iniciar</button><button id="reset" disabled>Zerar</button><button id="sound">Testar alarme</button><button id="fullscreen">Tela cheia</button></div>
+<div class="actions"><button id="toggle">Iniciar</button><button id="reset" disabled>Zerar</button><button id="sound">Testar alarme</button><button id="cast" type="button" aria-label="Transmitir cronômetro para Chromecast ou TV compatível">📺 Transmitir para TV</button><button id="fullscreen">Tela cheia</button></div>
 <p id="notice" role="status"></p>
 </section>
 <details class="disclosure"><summary>Configurar tempos e repetições<span id="setup-summary">5 min treino · 2 min descanso · 4 repetições</span></summary>
@@ -91,6 +111,41 @@ const read = () => ({
 let config = read(), state = 'ready', phase = 'work', round = 1;
 let remaining = config.work * 1000, deadline = 0, ticker, audio;
 let activeTones = [];
+const CAST_NAMESPACE = 'urn:x-cast:com.clubcombat.timer';
+let castLastSentSignature = '';
+function castSession() {
+  return window.__CLUB_COMBAT_CAST_CONTEXT?.getCurrentSession?.() || null;
+}
+function sendCastState(force = false) {
+  const session = castSession();
+  if (!session) return;
+  const exactRemaining = state === 'running'
+    ? Math.max(0, deadline - performance.now())
+    : remaining;
+  const remainingMs = Math.ceil(exactRemaining / 1000) * 1000;
+  const message = {
+    state,
+    phase,
+    round,
+    reps: config.reps,
+    remainingMs,
+    phaseDurationMs: (phase === 'work' ? config.work : config.rest) * 1000,
+    sentAt: Date.now()
+  };
+  const signature = JSON.stringify(message);
+  if (!force && signature === castLastSentSignature) return;
+  castLastSentSignature = signature;
+  session.sendMessage(CAST_NAMESPACE, message).catch(error => {
+    console.warn('Falha ao sincronizar o cronômetro com a TV:', error);
+  });
+}
+function updateCastButton() {
+  const button = $('cast');
+  const connected = !!castSession();
+  button.classList.toggle('connected', connected);
+  button.textContent = connected ? '📺 Transmitindo ✓' : '📺 Transmitir para TV';
+  button.setAttribute('aria-label', connected ? 'Cronômetro transmitido para a TV' : 'Transmitir cronômetro para Chromecast ou TV compatível');
+}
 function unlockAudio() {
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) {
@@ -188,6 +243,7 @@ function render() {
   $('toggle').textContent = {ready:'Iniciar', running:'Pausar', paused:'Continuar', done:'Recomeçar'}[state];
   $('reset').disabled = state === 'ready';
   inputs.forEach(input => { input.disabled = state === 'running' || state === 'paused'; });
+  sendCastState();
 }
 function tick() {
   const now = performance.now();
@@ -265,6 +321,45 @@ $('sound-mobile').onclick = async () => {
   const available = await unlockAudio();
   $('soundStatus').textContent = available ? 'Reproduzindo: ' + alarms[selected].label : $('notice').textContent;
   if (available) alarm();
+};
+window.addEventListener('clubcombatcastready', () => {
+  const context = window.__CLUB_COMBAT_CAST_CONTEXT;
+  context.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, event => {
+    const sessionStates = cast.framework.SessionState;
+    if (event.sessionState === sessionStates.SESSION_STARTED ||
+        event.sessionState === sessionStates.SESSION_RESUMED) {
+      castLastSentSignature = '';
+      updateCastButton();
+      setTimeout(() => sendCastState(true), 300);
+    } else if (event.sessionState === sessionStates.SESSION_ENDED) {
+      castLastSentSignature = '';
+      updateCastButton();
+    }
+  });
+  updateCastButton();
+});
+$('cast').onclick = async () => {
+  const appId = window.CLUB_COMBAT_CAST_APP_ID;
+  if (!appId || appId.includes('COLE_AQUI')) {
+    $('notice').textContent = 'O Cast ainda precisa ser configurado: cadastre o receptor no Google Cast e informe o ID em cast-config.js.';
+    return;
+  }
+  const context = window.__CLUB_COMBAT_CAST_CONTEXT;
+  if (!context) {
+    $('notice').textContent = window.__CLUB_COMBAT_CAST_AVAILABLE === false
+      ? 'Google Cast não está disponível neste navegador. Use o Chrome em um dispositivo compatível.'
+      : 'O Google Cast ainda está carregando. Atualize a página e tente novamente.';
+    return;
+  }
+  $('notice').textContent = '';
+  try {
+    await context.requestSession();
+  } catch (error) {
+    if (error?.code !== 'cancel') {
+      $('notice').textContent = 'Não foi possível conectar. Confira se a TV/Chromecast está na mesma rede Wi-Fi.';
+      console.warn('Erro ao iniciar sessão Cast:', error);
+    }
+  }
 };
 $('fullscreen').hidden = !document.body.requestFullscreen;
 $('fullscreen').onclick = async () => {
