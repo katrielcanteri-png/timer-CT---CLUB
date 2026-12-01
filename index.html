@@ -322,8 +322,11 @@ $('sound-mobile').onclick = async () => {
   $('soundStatus').textContent = available ? 'Reproduzindo: ' + alarms[selected].label : $('notice').textContent;
   if (available) alarm();
 };
-window.addEventListener('clubcombatcastready', () => {
+let castContextHandled = false;
+function onCastReady() {
   const context = window.__CLUB_COMBAT_CAST_CONTEXT;
+  if (!context || castContextHandled) return;
+  castContextHandled = true;
   context.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, event => {
     const sessionStates = cast.framework.SessionState;
     if (event.sessionState === sessionStates.SESSION_STARTED ||
@@ -337,7 +340,10 @@ window.addEventListener('clubcombatcastready', () => {
     }
   });
   updateCastButton();
-});
+}
+window.addEventListener('clubcombatcastready', onCastReady);
+// O SDK pode notificar antes de o restante da página registrar o listener.
+if (window.__CLUB_COMBAT_CAST_CONTEXT) onCastReady();
 $('cast').onclick = async () => {
   const appId = window.CLUB_COMBAT_CAST_APP_ID;
   if (!appId || appId.includes('COLE_AQUI')) {
