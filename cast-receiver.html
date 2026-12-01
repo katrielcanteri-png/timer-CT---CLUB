@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#08090c">
+<title>Clube Combat · Cronômetro na TV</title>
+<style>
+:root{color-scheme:dark;--red:#ff2935;--accent:var(--red)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#310b11 0,#08090c 62%);color:#fff;font-family:system-ui,sans-serif;display:grid;place-items:center;text-align:center}
+main{width:100%;padding:4vh 5vw;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh}
+.brand{color:var(--red);font-weight:900;letter-spacing:.24em;text-transform:uppercase;font-size:clamp(14px,2vw,24px)}
+h1{font-size:clamp(24px,4vw,48px);margin:.3em 0 0}
+#phase{margin-top:5vh;color:var(--accent);font-size:clamp(24px,4vw,58px);font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+#clock{font-variant-numeric:tabular-nums;font-weight:950;letter-spacing:-.065em;font-size:clamp(120px,27vw,360px);line-height:1.05;margin:1vh 0}
+#round{font-size:clamp(22px,3vw,42px);color:#c7c7ce}
+#hint{font-size:clamp(16px,1.8vw,24px);color:#90909a;margin-top:6vh}
+body[data-phase=rest]{--accent:#f4c667}
+body[data-phase=done]{--accent:#70dfa0}
+body[data-phase=paused]{--accent:#f4c667}
+cast-media-player.castMediaElement{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+</style>
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+</head>
+<body data-phase="ready">
+<cast-media-player class="castMediaElement"></cast-media-player>
+<main>
+<div class="brand">Clube Combat Jiu-Jitsu</div>
+<h1>Cronômetro de treino</h1>
+<div id="phase">Aguardando conexão</div>
+<div id="clock">--:--</div>
+<div id="round">Conecte pelo botão Transmitir do cronômetro</div>
+<div id="hint">Mantenha o celular e a TV conectados à mesma rede Wi-Fi</div>
+</main>
+<script>
+'use strict';
+const CHANNEL = 'urn:x-cast:com.clubcombat.timer';
+const $ = id => document.getElementById(id);
+let snapshot = {state:'ready', phase:'work', round:1, reps:4, remainingMs:0, phaseDurationMs:1};
+let deadline = 0;
+function format(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2,'0')).join(':');
+}
+function render() {
+  const ms = snapshot.state === 'running'
+    ? Math.max(0, deadline - Date.now())
+    : snapshot.remainingMs;
+  $('clock').textContent = format(ms);
+  const phaseText = snapshot.state === 'done'
+    ? 'Treino concluído'
+    : snapshot.state === 'ready'
+      ? 'Pronto'
+      : snapshot.phase === 'work' ? 'Treino' : 'Descanso';
+  $('phase').textContent = phaseText + (snapshot.state === 'paused' ? ' · Pausado' : '');
+  $('round').textContent = 'Repetição ' + snapshot.round + ' de ' + snapshot.reps;
+  document.body.dataset.phase = snapshot.state === 'done' ? 'done'
+    : snapshot.state === 'paused' ? 'paused' : snapshot.phase;
+  $('hint').textContent = snapshot.state === 'running'
+    ? 'Cronômetro sincronizado com o dispositivo transmissor'
+    : snapshot.state === 'done'
+      ? 'Treino finalizado'
+      : snapshot.state === 'paused' ? 'Cronômetro pausado'
+      : 'Aguardando início no dispositivo transmissor';
+}
+const context = cast.framework.CastReceiverContext.getInstance();
+context.addCustomMessageListener(CHANNEL, event => {
+  const data = event.data;
+  if (!data || !['ready','running','paused','done'].includes(data.state) ||
+      !['work','rest'].includes(data.phase) ||
+      !Number.isFinite(data.remainingMs) || !Number.isFinite(data.round) ||
+      !Number.isFinite(data.reps)) return;
+  snapshot = {
+    state:data.state, phase:data.phase, round:data.round, reps:data.reps,
+    remainingMs:Math.max(0, data.remainingMs),
+    phaseDurationMs:Math.max(1, Number(data.phaseDurationMs) || 1)
+  };
+  deadline = Date.now() + snapshot.remainingMs;
+  render();
+});
+context.start();
+setInterval(render, 100);
+</script>
+</body>
+</html>
