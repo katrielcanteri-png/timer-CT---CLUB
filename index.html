@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>Cronômetro de treino · Clube Combat</title>
+<style>
+:root{color-scheme:dark;--red:#ff2935;--ink:#0b0b0d;--muted:#bebec5;--accent:var(--red)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#300b10 0, var(--ink) 52%);color:#fff;font-family:system-ui,sans-serif;min-height:100dvh}main{max-width:1060px;margin:auto;padding:clamp(16px,4vw,44px)}
+header{display:flex;align-items:center;gap:16px;margin-bottom:22px}header img{width:clamp(66px,12vw,104px);height:auto;border-radius:50%;border:1px solid #453039}header p{margin:0;color:var(--red);font-size:.75rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase}h1{font-size:clamp(1.5rem,4vw,2.4rem);margin:3px 0 0;line-height:1.1}
+.stage{background:#111113;border:1px solid #38383d;border-top:4px solid var(--accent);border-radius:18px;text-align:center;padding:clamp(20px,5vw,46px) 14px 22px}.stage[data-phase=rest]{--accent:#f4c667}.stage[data-phase=done]{--accent:#70dfa0}
+#phase{font-size:clamp(1rem,3vw,1.6rem);color:var(--accent);letter-spacing:.16em;text-transform:uppercase;font-weight:900}#time{font-size:clamp(4rem,16vw,12rem);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.05;letter-spacing:-.05em;margin:12px 0}#round{color:var(--muted);font-size:clamp(1rem,2.5vw,1.35rem)}
+progress{width:min(90%,680px);height:8px;border:0;margin:14px 0 20px;appearance:none;background:#313136;border-radius:10px;overflow:hidden}progress::-webkit-progress-bar{background:#313136}progress::-webkit-progress-value{background:var(--accent)}progress::-moz-progress-bar{background:var(--accent)}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}button,input{font:inherit}button{cursor:pointer;border:1px solid #424249;background:#202025;color:#fff;font-weight:700;border-radius:9px;padding:10px 15px;min-height:44px}button:hover{filter:brightness(1.2)}button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}button:disabled{opacity:.5;cursor:default}#toggle{background:#e71929;border-color:#e71929;min-width:126px}
+.settings{margin-top:16px;border:1px solid #38383d;border-radius:14px;background:#141416;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px}fieldset{border:0;padding:0;margin:0;min-width:0}legend{font-weight:800;margin-bottom:7px}.pair{display:flex;gap:8px}label{display:block;color:var(--muted);font-size:.85rem;flex:1;min-width:0}input{color:#fff;display:block;width:100%;background:#222227;border:1px solid #484850;border-radius:7px;padding:7px;margin-top:4px}#notice{color:#f4c667;margin:10px 0 0}#notice:empty{display:none}
+:fullscreen{overflow:auto}body:fullscreen main{max-width:1300px}body:fullscreen #time{font-size:clamp(4rem,17vw,17rem)}
+
+header>div{flex:1}#gear{flex:none;font-size:1.45rem;padding:4px 10px;color:var(--muted)}
+.disclosure{margin-top:16px;border:1px solid #38383d;border-radius:14px;background:#141416}
+summary{cursor:pointer;padding:14px 16px;font-weight:800}summary:focus-visible{outline:3px solid #fff}
+.disclosure .settings{margin:0;border:0;background:none;padding-top:4px}
+dialog{width:min(92%,430px);max-height:88dvh;overflow:auto;background:#17171b;color:#fff;border:1px solid #444;border-top:4px solid var(--red);border-radius:14px;padding:18px}
+dialog::backdrop{background:#000b}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.dialog-head h2{margin:0;font-size:1.3rem}
+.sound-row{display:flex;align-items:center;gap:8px;margin-top:10px}.sound-row label{display:flex;gap:9px;align-items:center;font-size:1rem;color:#fff}.sound-row input{width:auto;margin:0;accent-color:var(--red)}.sound-row button{padding:6px 10px}
+#install{margin-top:12px}
+#setup-summary{display:block;color:var(--muted);font-size:.86rem;font-weight:500;margin:5px 0 0 16px}
+#sound-mobile{display:none}
+@media(max-width:600px){
+  main{min-height:100dvh;display:flex;flex-direction:column;padding:12px 14px max(14px,env(safe-area-inset-bottom))}
+  header{gap:10px;margin-bottom:14px}
+  header img{width:48px}
+  header p{display:none}
+  h1{font-size:1.28rem;margin:0}
+  #gear{border-color:transparent;background:transparent;padding:4px 8px}
+  .stage{flex:1;display:flex;flex-direction:column;padding:20px 13px 12px;min-height:335px}
+  #phase{margin-top:auto}
+  #time,body:fullscreen #time{font-size:clamp(3.5rem,min(25vw,20dvh),9rem);letter-spacing:-.055em}
+  progress{margin:15px auto auto;flex:none}
+  .actions{margin-top:22px;display:grid;grid-template-columns:1fr 1fr}
+  #toggle{grid-column:1/-1;width:100%;min-height:54px;font-size:1.12rem}
+  #reset{grid-column:1/-1}
+  #fullscreen:not([hidden]){grid-column:2;grid-row:2}
+  .actions:has(#fullscreen:not([hidden])) #reset{grid-column:1}
+  #sound{display:none}
+  #sound-mobile{display:inline-block;margin-top:12px}
+  .disclosure{margin-top:10px}
+  summary{padding:11px 12px;font-size:.92rem}
+}
+</style>
+<main>
+<header><img src="./icon-512.png" alt="Logo do Clube Combat Jiu-Jitsu"><div><p>Clube Combat Jiu-Jitsu</p><h1>Cronômetro</h1></div><button id="gear" aria-label="Configurações de som" title="Configurações de som">⚙︎</button></header>
+<section class="stage" id="stage" data-phase="work" aria-label="Cronômetro">
+<div id="phase" role="status">Pronto</div>
+<div id="time" role="timer">05:00</div>
+<div id="round">Repetição 1 de 4</div>
+<progress id="progress" max="1" value="1" aria-label="Tempo restante na fase"></progress>
+<div class="actions"><button id="toggle">Iniciar</button><button id="reset" disabled>Zerar</button><button id="sound">Testar alarme</button><button id="fullscreen">Tela cheia</button></div>
+<p id="notice" role="status"></p>
+</section>
+<details class="disclosure"><summary>Configurar tempos e repetições<span id="setup-summary">5 min treino · 2 min descanso · 4 repetições</span></summary>
+<form class="settings" id="settings">
+<fieldset><legend>Treino</legend><div class="pair"><label>Minutos<input id="workMin" type="number" min="0" max="99" value="5" required></label><label>Segundos<input id="workSec" type="number" min="0" max="59" value="0" required></label></div></fieldset>
+<fieldset><legend>Descanso</legend><div class="pair"><label>Minutos<input id="restMin" type="number" min="0" max="99" value="2" required></label><label>Segundos<input id="restSec" type="number" min="0" max="59" value="0" required></label></div></fieldset>
+<fieldset><legend>Repetições</legend><label>Quantidade<input id="reps" type="number" min="1" max="999" value="4" required></label></fieldset>
+</form></details>
+<button id="install" hidden>Instalar aplicativo</button>
+<dialog id="sounds" aria-labelledby="soundTitle">
+<div class="dialog-head"><h2 id="soundTitle">Galeria de alarmes</h2><form method="dialog"><button aria-label="Fechar galeria">Fechar</button></form></div>
+<button id="sound-mobile" type="button">Testar alarme escolhido</button>
+<div id="soundList" role="group" aria-label="Escolher alarme"></div>
+<p id="soundStatus" role="status"></p>
+</dialog>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const formatDuration = seconds => {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return minutes && rest ? minutes + ' min ' + rest + ' s' : minutes ? minutes + ' min' : seconds + ' s';
+};
+const settings = $('settings');
+const inputs = [...settings.querySelectorAll('input')];
+const read = () => ({
+  work: $('workMin').valueAsNumber * 60 + $('workSec').valueAsNumber,
+  rest: $('restMin').valueAsNumber * 60 + $('restSec').valueAsNumber,
+  reps: $('reps').valueAsNumber
+});
+let config = read(), state = 'ready', phase = 'work', round = 1;
+let remaining = config.work * 1000, deadline = 0, ticker, audio;
+let activeTones = [];
+function unlockAudio() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) {
+    $('notice').textContent = 'Este navegador não oferece suporte ao alarme sonoro.';
+    return Promise.resolve(false);
+  }
+  audio ||= new Audio();
+  return audio.resume().then(() => true).catch(() => {
+    $('notice').textContent = 'O navegador bloqueou o som. Use Testar alarme para ativá-lo.';
+    return false;
+  });
+}
+function silence() {
+  for (const tone of activeTones) tone.stop();
+  activeTones = [];
+}
+const alarms = {
+  original: {label:'Alarme triplo', wave:'square', notes:[[0,.29,740],[.35,.29,930],[.70,.29,740]]},
+  digital: {label:'Despertador digital', wave:'square', notes:[[0,.12,1050],[.17,.12,1050],[.34,.12,1050],[.65,.12,1050],[.82,.12,1050],[.99,.12,1050]]},
+  siren: {label:'Sirene', wave:'sawtooth', notes:[[0,.55,540,1120],[.62,.55,1120,540]]},
+  horn: {label:'Buzina de round', wave:'sawtooth', notes:[[0,.48,360],[.56,.48,480]]},
+  bell: {label:'Campainha dupla', wave:'triangle', notes:[[0,.36,1300],[.17,.40,880],[.65,.36,1300],[.82,.40,880]]}
+};
+let selected = 'original';
+try {
+  const saved = localStorage.getItem('combat-alarm');
+  if (Object.hasOwn(alarms, saved)) selected = saved;
+} catch {}
+function alarm(key = selected) {
+  if (audio?.state !== 'running') return;
+  silence();
+  const preset = alarms[key];
+  const start = audio.currentTime + .02;
+  for (const [offset, duration, from, to] of preset.notes) {
+    const tone = audio.createOscillator();
+    const envelope = audio.createGain();
+    const time = start + offset;
+    const peak = key === 'bell' ? .46 : .85;
+    tone.type = preset.wave;
+    tone.frequency.setValueAtTime(from, time);
+    if (to) tone.frequency.linearRampToValueAtTime(to, time + duration);
+    envelope.gain.setValueAtTime(0, time);
+    envelope.gain.linearRampToValueAtTime(peak, time + .015);
+    envelope.gain.setValueAtTime(peak, time + duration - .05);
+    envelope.gain.linearRampToValueAtTime(0, time + duration);
+    tone.connect(envelope).connect(audio.destination);
+    tone.onended = () => {
+      tone.disconnect();
+      envelope.disconnect();
+      activeTones = activeTones.filter(item => item !== tone);
+    };
+    activeTones.push(tone);
+    tone.start(time);
+    tone.stop(time + duration + .01);
+  }
+}
+for (const [key, preset] of Object.entries(alarms)) {
+  const row = document.createElement('div');
+  row.className = 'sound-row';
+  const label = document.createElement('label');
+  const radio = Object.assign(document.createElement('input'), {
+    type:'radio', name:'alarm', value:key, checked:key === selected
+  });
+  radio.onchange = () => {
+    selected = key;
+    try { localStorage.setItem('combat-alarm', key); } catch {}
+    $('soundStatus').textContent = 'Selecionado: ' + preset.label;
+  };
+  label.append(radio, preset.label);
+  const play = document.createElement('button');
+  play.textContent = 'Ouvir';
+  play.setAttribute('aria-label', 'Ouvir ' + preset.label);
+  play.onclick = async () => {
+    const available = await unlockAudio();
+    $('soundStatus').textContent = available ? 'Reproduzindo: ' + preset.label : $('notice').textContent;
+    if (available) alarm(key);
+  };
+  row.append(label, play);
+  $('soundList').append(row);
+}
+$('gear').onclick = () => {
+  $('soundStatus').textContent = '';
+  $('sounds').showModal();
+};
+function render() {
+  const seconds = Math.ceil(remaining / 1000);
+  const clock = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2,'0')).join(':');
+  $('time').textContent = clock;
+  const label = {ready:'Pronto',done:'Treino concluído'}[state] ||
+    (phase === 'work' ? 'Treino' : 'Descanso') + (state === 'paused' ? ' · Pausado' : '');
+  if ($('phase').textContent !== label) $('phase').textContent = label;
+  $('stage').dataset.phase = state === 'done' ? 'done' : phase;
+  $('round').textContent = 'Repetição ' + round + ' de ' + config.reps;
+  $('progress').value = remaining / ((phase === 'work' ? config.work : config.rest) * 1000 || 1);
+  $('toggle').textContent = {ready:'Iniciar', running:'Pausar', paused:'Continuar', done:'Recomeçar'}[state];
+  $('reset').disabled = state === 'ready';
+  inputs.forEach(input => { input.disabled = state === 'running' || state === 'paused'; });
+}
+function tick() {
+  const now = performance.now();
+  if (state !== 'running') return;
+  let changed = false;
+  while (now >= deadline && state === 'running') {
+    changed = true;
+    if (phase === 'work' && round === config.reps) {
+      state = 'done';
+      clearInterval(ticker);
+    } else if (phase === 'work' && config.rest > 0) {
+      phase = 'rest';
+      deadline += config.rest * 1000;
+    } else {
+      phase = 'work';
+      round++;
+      deadline += config.work * 1000;
+    }
+  }
+  if (changed) alarm();
+  remaining = state === 'done' ? 0 : Math.max(0, deadline - now);
+  render();
+}
+function preview() {
+  if (!settings.checkValidity() || read().work === 0) return;
+  config = read();
+  $('setup-summary').textContent = formatDuration(config.work) + ' treino · ' +
+    formatDuration(config.rest) + ' descanso · ' + config.reps +
+    (config.reps === 1 ? ' repetição' : ' repetições');
+  state = 'ready';
+  phase = 'work';
+  round = 1;
+  remaining = config.work * 1000;
+  render();
+}
+settings.addEventListener('submit', event => event.preventDefault());
+settings.addEventListener('input', () => {
+  $('workSec').setCustomValidity('');
+  preview();
+});
+$('toggle').onclick = () => {
+  if (state === 'running') {
+    tick();
+    if (state === 'running') {
+      clearInterval(ticker);
+      state = 'paused';
+      render();
+    }
+    return;
+  }
+  if (state !== 'paused') {
+    $('workSec').setCustomValidity(read().work === 0 ? 'Informe pelo menos 1 segundo de treino.' : '');
+    if (!settings.reportValidity()) return;
+    preview();
+  }
+  $('notice').textContent = '';
+  if (!audio || audio.state !== 'running') void unlockAudio();
+  state = 'running';
+  deadline = performance.now() + remaining;
+  ticker = setInterval(tick, 80);
+  render();
+};
+$('reset').onclick = () => {
+  clearInterval(ticker);
+  silence();
+  inputs.forEach(input => { input.disabled = false; });
+  preview();
+};
+$('sound').onclick = async () => {
+  $('notice').textContent = '';
+  if (await unlockAudio()) alarm();
+};
+$('sound-mobile').onclick = async () => {
+  $('notice').textContent = '';
+  const available = await unlockAudio();
+  $('soundStatus').textContent = available ? 'Reproduzindo: ' + alarms[selected].label : $('notice').textContent;
+  if (available) alarm();
+};
+$('fullscreen').hidden = !document.body.requestFullscreen;
+$('fullscreen').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.body.requestFullscreen();
+  } catch {
+    $('notice').textContent = 'Tela cheia indisponível neste navegador.';
+  }
+};
+document.addEventListener('fullscreenchange', () => {
+  $('fullscreen').textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia';
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+render();
+let installPrompt;
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+  $('install').hidden = false;
+});
+$('install').onclick = async () => {
+  if (!installPrompt) return;
+  const prompt = installPrompt;
+  installPrompt = undefined;
+  $('install').hidden = true;
+  await prompt.prompt();
+};
+window.addEventListener('appinstalled', () => { $('install').hidden = true; });
+if ('serviceWorker' in navigator && ['https:', 'http:'].includes(location.protocol)) {
+  navigator.serviceWorker.register('./sw.js').catch(error => console.error('Modo offline indisponível:', error));
+}
+</script>
+</html>
